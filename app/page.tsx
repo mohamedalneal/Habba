@@ -30,6 +30,7 @@ import confetti from "canvas-confetti";
 import {
   playHabitComplete, playAllDone, playWin, playJackpot,
   playSlotStart, playSlotTick, playReelStop, getMuted, toggleMute,
+  startAmbient, updateAmbientMute,
 } from "@/lib/sounds";
 
 export default function Dashboard() {
@@ -43,16 +44,17 @@ export default function Dashboard() {
 
   function handleStart() {
     localStorage.setItem("welcomed", "1");
+    startAmbient();
     setWelcomed(true);
   }
 
   if (welcomed === null) return null;
   if (!welcomed) return <WelcomeScreen onStart={handleStart} lang={lang} tk={tk} />;
 
-  return <App />;
+  return <App onMount={startAmbient} />;
 }
 
-function App() {
+function App({ onMount }: { onMount?: () => void }) {
   const { habits, streaks, isCompleted, completeHabit, uncompleteHabit, completions } = useHabitStore();
   const { spinTickets, addSpinTicket, markBonusRoundUsed, hasBonusRoundUsed, claimTierUnlock } = useProgressStore();
   const { categories, xpByCategory, addXP, subtractXP } = useCategoryStore();
@@ -68,7 +70,7 @@ function App() {
     typeof window !== "undefined" && localStorage.getItem("slotPlayedDate") === today
   );
 
-  useEffect(() => { processDecay(); }, []);
+  useEffect(() => { processDecay(); onMount?.(); }, []);
 
   const todayHabits = habits.filter((h) => {
     if (h.schedule.type === "daily") return true;
@@ -423,38 +425,102 @@ function App() {
 function WelcomeScreen({ onStart, lang, tk }: { onStart: () => void; lang: Lang; tk: ThemeTokens }) {
   return (
     <motion.div
-      className="fixed inset-0 flex flex-col items-center justify-center px-8 text-center z-50"
-      style={{ background: tk.bg }}
+      className="fixed inset-0 flex flex-col items-center justify-center px-8 text-center z-50 overflow-hidden"
+      style={{ background: "#0F0F24" }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.6 }}
+      transition={{ duration: 0.8 }}
     >
-      <div className="absolute inset-0 pointer-events-none" style={{
-        background: `radial-gradient(ellipse 60% 40% at 80% 15%, #FF6B6B14 0%, transparent 60%),
-                     radial-gradient(ellipse 50% 35% at 20% 80%, #5B8DEF10 0%, transparent 55%)`,
-      }} />
-      <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.2, type: "spring", damping: 14 }} className="mb-8">
-        <div className="w-20 h-20 rounded-2xl flex items-center justify-center mx-auto mb-2"
-          style={{ background: "linear-gradient(135deg, #FF6B6B, #5B8DEF)", boxShadow: "0 0 40px #FF6B6B44" }}>
-          <Zap size={40} className="text-white" fill="white" />
-        </div>
+      {/* Animated gradient blobs */}
+      <motion.div
+        className="absolute pointer-events-none"
+        style={{
+          width: 600, height: 600, borderRadius: "50%",
+          background: "radial-gradient(circle, #FF6B6B18 0%, transparent 65%)",
+          top: -120, right: -160,
+        }}
+        animate={{ x: [0, 30, -20, 10, 0], y: [0, -20, 30, -10, 0], scale: [1, 1.08, 0.95, 1.04, 1] }}
+        transition={{ duration: 14, repeat: Infinity, ease: "easeInOut" }}
+      />
+      <motion.div
+        className="absolute pointer-events-none"
+        style={{
+          width: 500, height: 500, borderRadius: "50%",
+          background: "radial-gradient(circle, #5B8DEF14 0%, transparent 65%)",
+          bottom: -80, left: -120,
+        }}
+        animate={{ x: [0, -25, 20, -10, 0], y: [0, 25, -15, 20, 0], scale: [1, 0.94, 1.06, 0.98, 1] }}
+        transition={{ duration: 18, repeat: Infinity, ease: "easeInOut", delay: 2 }}
+      />
+      <motion.div
+        className="absolute pointer-events-none"
+        style={{
+          width: 300, height: 300, borderRadius: "50%",
+          background: "radial-gradient(circle, #A78EF510 0%, transparent 65%)",
+          bottom: "30%", right: -60,
+        }}
+        animate={{ x: [0, 20, -10, 15, 0], y: [0, -30, 20, -5, 0] }}
+        transition={{ duration: 11, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+      />
+
+      {/* Logo */}
+      <motion.div
+        initial={{ opacity: 0, y: 30 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.3, duration: 0.7, ease: "easeOut" }}
+        className="mb-10"
+      >
+        <p
+          className="select-none leading-none"
+          style={{
+            fontFamily: "var(--font-nunito), var(--font-geist), sans-serif",
+            fontSize: 72,
+            fontWeight: 800,
+            letterSpacing: "-0.03em",
+            color: "#E8E8FF",
+          }}
+        >
+          habba
+        </p>
+        <p
+          className="mt-1"
+          style={{
+            fontFamily: "var(--font-cairo), sans-serif",
+            fontSize: 22,
+            fontWeight: 600,
+            color: "#6B6BAA",
+            letterSpacing: "0.05em",
+          }}
+        >
+          حبة
+        </p>
       </motion.div>
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35, duration: 0.5 }} className="space-y-3 mb-12">
-        <p className="text-[11px] font-black uppercase tracking-[0.3em]" style={{ color: tk.textSec }}>{t(lang, "welcomeTagline")}</p>
-        <h1 className="text-4xl font-black leading-tight" style={{ color: tk.text }}>
-          {t(lang, "welcomeHeadline1")}<br />
-          <span style={{ background: "linear-gradient(90deg, #FF6B6B, #5B8DEF)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
-            {t(lang, "welcomeHeadline2")}
-          </span>
-        </h1>
-        <p className="text-sm max-w-xs mx-auto leading-relaxed" style={{ color: tk.textSec }}>{t(lang, "welcomeSub")}</p>
+
+      {/* Tagline */}
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.55, duration: 0.6 }}
+        className="space-y-2 mb-14 max-w-xs"
+      >
+        <p className="text-sm leading-relaxed" style={{ color: "#6B6BAA" }}>
+          {t(lang, "welcomeSub")}
+        </p>
       </motion.div>
+
+      {/* CTA */}
       <motion.button
         onClick={onStart}
-        initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55, duration: 0.4 }}
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.75, duration: 0.5 }}
         whileTap={{ scale: 0.96 }}
-        className="w-full max-w-xs py-4 rounded-2xl font-black text-white text-base tracking-wide"
-        style={{ background: "linear-gradient(135deg, #FF6B6B 0%, #5B8DEF 100%)", boxShadow: "0 0 30px #FF6B6B44" }}
+        className="w-full max-w-xs py-4 rounded-full font-black text-white text-sm uppercase tracking-widest"
+        style={{
+          background: "linear-gradient(135deg, #FF6B6B 0%, #5B8DEF 100%)",
+          boxShadow: "0 0 40px #FF6B6B30, 0 8px 32px rgba(0,0,0,0.4)",
+          letterSpacing: "0.14em",
+        }}
       >
         {t(lang, "welcomeCta")}
       </motion.button>
@@ -760,7 +826,7 @@ function MuteButton({ tk }: { tk: ThemeTokens }) {
   const [muted, setMutedState] = useState(getMuted);
   return (
     <button
-      onClick={() => { const next = toggleMute(); setMutedState(next); }}
+      onClick={() => { const next = toggleMute(); setMutedState(next); updateAmbientMute(); }}
       className="w-8 h-8 rounded-full flex items-center justify-center border text-base"
       style={{ background: tk.surface2, borderColor: tk.borderMid }}
       title={muted ? "Unmute" : "Mute"}

@@ -1,6 +1,6 @@
 export const TR = {
   en: {
-    appName: "Habit System",
+    appName: "Habba",
     today: "Today",
     level: "Level",
     dailyProgress: "Daily Progress",
@@ -29,7 +29,7 @@ export const TR = {
     domains: "Domains",
   },
   ar: {
-    appName: "نظام العادات",
+    appName: "حبة",
     today: "اليوم",
     level: "المستوى",
     dailyProgress: "التقدم اليومي",

@@ -1,7 +1,7 @@
 {
-  "name": "Casino Habits",
-  "short_name": "Habits",
-  "description": "A habit tracker as addicting as a casino",
+  "name": "Habba",
+  "short_name": "Habba",
+  "description": "Build habits as addicting as a casino",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0d0d1a",

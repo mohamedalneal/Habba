@@ -329,6 +329,122 @@ export function playWheelSpin() {
   } catch { /* ignore */ }
 }
 
+// ── Ambient music engine (Duet-style) ────────────────────────────────────────
+
+let ambientRunning = false;
+let ambientMasterGain: GainNode | null = null;
+let ambientMelodicTimer: ReturnType<typeof setTimeout> | null = null;
+const AMBIENT_VOL = 0.055;
+
+// A minor pentatonic — two octaves, soft register
+const PENTATONIC = [110, 130.81, 146.83, 164.81, 196, 220, 261.63, 293.66, 329.63, 392];
+
+export function startAmbient() {
+  if (ambientRunning || typeof window === "undefined") return;
+  const ctx = getCtx();
+  if (!ctx) return;
+  if (ctx.state !== "running") ctx.resume().catch(() => {});
+
+  ambientRunning = true;
+
+  // Master output — respects mute
+  const master = ctx.createGain();
+  master.gain.value = getMuted() ? 0 : AMBIENT_VOL;
+  master.connect(ctx.destination);
+  ambientMasterGain = master;
+
+  // Low-pass warmth filter
+  const lp = ctx.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.value = 700;
+  lp.Q.value = 0.5;
+  lp.connect(master);
+
+  // Drone pad — 4 slightly detuned sines forming a soft A-minor voicing
+  const drones: [number, number, number][] = [
+    [55,  -4, 0.22],  // A1 root
+    [82.5, 5, 0.14],  // E2 fifth
+    [110, -2, 0.18],  // A2 octave
+    [165,  6, 0.10],  // E3 fifth up
+  ];
+
+  drones.forEach(([freq, detune, amp], i) => {
+    const droneGain = ctx.createGain();
+    droneGain.gain.value = amp;
+    droneGain.connect(lp);
+
+    const droneOsc = ctx.createOscillator();
+    droneOsc.type = "sine";
+    droneOsc.frequency.value = freq;
+    droneOsc.detune.value = detune;
+    droneOsc.connect(droneGain);
+    droneOsc.start();
+
+    // Slow breathing LFO per voice
+    const lfo = ctx.createOscillator();
+    lfo.type = "sine";
+    lfo.frequency.value = 0.06 + i * 0.018;
+    const lfoAmp = ctx.createGain();
+    lfoAmp.gain.value = amp * 0.35;
+    lfo.connect(lfoAmp);
+    lfoAmp.connect(droneGain.gain);
+    lfo.start();
+  });
+
+  // Schedule first melodic note
+  scheduleMelodicNote(ctx, lp);
+}
+
+function scheduleMelodicNote(ctx: AudioContext, dest: AudioNode) {
+  if (!ambientRunning) return;
+  const delay = 2800 + Math.random() * 5200;
+  ambientMelodicTimer = setTimeout(() => {
+    if (!ambientRunning) return;
+    const freq = PENTATONIC[Math.floor(Math.random() * PENTATONIC.length)];
+    const t = ctx.currentTime + 0.05;
+
+    const noteGain = ctx.createGain();
+    noteGain.gain.value = 0;
+    noteGain.connect(dest);
+
+    const noteOsc = ctx.createOscillator();
+    noteOsc.type = "sine";
+    noteOsc.frequency.value = freq;
+    noteOsc.detune.value = (Math.random() - 0.5) * 4;
+    noteOsc.connect(noteGain);
+
+    // Soft bell-like envelope: slow attack, long tail
+    noteGain.gain.setTargetAtTime(0.07, t, 0.4);
+    noteGain.gain.setTargetAtTime(0,    t + 1.2, 1.6);
+
+    noteOsc.start(t);
+    noteOsc.stop(t + 6);
+
+    scheduleMelodicNote(ctx, dest);
+  }, delay);
+}
+
+export function stopAmbient() {
+  ambientRunning = false;
+  if (ambientMelodicTimer) clearTimeout(ambientMelodicTimer);
+  if (ambientMasterGain) {
+    const ctx = getCtx();
+    if (ctx) ambientMasterGain.gain.setTargetAtTime(0, ctx.currentTime, 0.8);
+  }
+}
+
+export function updateAmbientMute() {
+  if (!ambientMasterGain) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+  const muted = getMuted();
+  ambientMasterGain.gain.setTargetAtTime(
+    muted ? 0 : AMBIENT_VOL,
+    ctx.currentTime,
+    0.4
+  );
+}
+
 export function playWheelLand() {
   const ctx = ready(); if (!ctx) return;
   try {
