@@ -1,0 +1,77 @@
+export const TR = {
+  en: {
+    appName: "Habit System",
+    today: "Today",
+    level: "Level",
+    dailyProgress: "Daily Progress",
+    dayStreak: "Day Streak",
+    habitsDone: "Habits Done",
+    xpToday: "XP Today",
+    habitsCenter: "HABITS",
+    doneCenter: "DONE",
+    spinWheel: "Spin the Wheel",
+    noHabits: "No habits yet.",
+    addFirst: "Add your first habit →",
+    allDoneDay: "All done for today!",
+    todayLabel: "today",
+    noHabitsToday: "No habits scheduled for today.",
+    addHabit: "Add habit",
+    welcomeTagline: "Habit System",
+    welcomeHeadline1: "You are the sum",
+    welcomeHeadline2: "of your habits.",
+    welcomeSub: "Track every domain of your life. Earn rewards. Level up.",
+    welcomeCta: "Build your system now →",
+    nav_today: "Today",
+    nav_habits: "Habits",
+    nav_progress: "Progress",
+    nav_rewards: "Rewards",
+    nav_spin: "Spin",
+    domains: "Domains",
+  },
+  ar: {
+    appName: "نظام العادات",
+    today: "اليوم",
+    level: "المستوى",
+    dailyProgress: "التقدم اليومي",
+    dayStreak: "أيام التتالي",
+    habitsDone: "عادات مكتملة",
+    xpToday: "نقاط اليوم",
+    habitsCenter: "عادات",
+    doneCenter: "مكتملة",
+    spinWheel: "أدر العجلة",
+    noHabits: "لا توجد عادات بعد.",
+    addFirst: "أضف عادتك الأولى",
+    allDoneDay: "تم الإنجاز لليوم!",
+    todayLabel: "اليوم",
+    noHabitsToday: "لا توجد عادات مجدولة اليوم.",
+    addHabit: "أضف عادة",
+    welcomeTagline: "نظام العادات",
+    welcomeHeadline1: "أنت مجموع",
+    welcomeHeadline2: "عاداتك.",
+    welcomeSub: "تتبع كل مجال في حياتك. اكسب مكافآت. ارتقِ بمستواك.",
+    welcomeCta: "← ابنِ نظامك الآن",
+    nav_today: "اليوم",
+    nav_habits: "العادات",
+    nav_progress: "التقدم",
+    nav_rewards: "المكافآت",
+    nav_spin: "الدوران",
+    domains: "مجالات",
+  },
+} as const;
+
+export type Lang = keyof typeof TR;
+export type TKey = keyof typeof TR["en"];
+
+export function t(lang: Lang, key: TKey): string {
+  return TR[lang][key];
+}
+
+export const CAT_NAMES: Record<string, Record<Lang, string>> = {
+  physical:     { en: "Wellbeing",    ar: "صحة" },
+  social:       { en: "Social",       ar: "اجتماعي" },
+  professional: { en: "Professional", ar: "مهني" },
+  spiritual:    { en: "Spiritual",    ar: "روحي" },
+  financial:    { en: "Financial",    ar: "مالي" },
+  mental:       { en: "Mental",       ar: "ذهني" },
+  hobbies:      { en: "Purpose",      ar: "هدف" },
+};
