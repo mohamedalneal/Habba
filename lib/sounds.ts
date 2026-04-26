@@ -329,111 +329,148 @@ export function playWheelSpin() {
   } catch { /* ignore */ }
 }
 
-// ── Ambient music engine (Duet-style) ────────────────────────────────────────
+// ── Ambient music engine (Duet-style lookahead scheduler) ────────────────────
+//
+// 90 BPM, 16th-note grid. Three layers:
+//   1. Pad drone  — detuned sines with slow LFO breathing
+//   2. Pulse      — soft sine thump on beats 1 & 3 every bar
+//   3. Arpeggio   — A-minor pentatonic notes, pattern rotates every 2 bars
 
-let ambientRunning = false;
+const AMBIENT_VOL = 0.18;
+const BPM         = 90;
+const STEP_SEC    = (60 / BPM) / 4;   // 16th note ≈ 0.167s
+const LOOKAHEAD   = 0.12;             // schedule 120ms ahead
+const TICK_MS     = 25;               // scheduler fires every 25ms
+
+// A-minor pentatonic, phone-speaker register
+const ARP_NOTES = [261.63, 329.63, 392, 440, 523.25, 659.25, 392, 329.63];
+
+// Which 16th steps play per 2-bar pattern (8 patterns, rotate every 2 bars)
+const ARP_PATTERNS: number[][] = [
+  [0, 2, 4, 6, 8, 10, 12, 14],          // straight 8ths
+  [0, 3, 4, 7, 8, 11, 12, 15],          // dotted feel
+  [0, 2, 6, 8, 10, 14],                 // sparse
+  [0, 1, 4, 6, 8, 9, 12, 14],           // syncopated
+  [0, 2, 4, 8, 10, 12, 13, 14],         // end rush
+  [0, 4, 5, 8, 12, 13],                 // wide gaps
+  [0, 2, 3, 6, 8, 10, 11, 14],          // double taps
+  [0, 3, 6, 8, 11, 14],                 // triplet feel
+];
+
+let ambientRunning   = false;
 let ambientMasterGain: GainNode | null = null;
-let ambientMelodicTimer: ReturnType<typeof setTimeout> | null = null;
-const AMBIENT_VOL = 0.18; // audible on phone speakers
-
-// A minor pentatonic — phone-friendly frequencies (220Hz+)
-const PENTATONIC = [220, 261.63, 329.63, 392, 440, 523.25, 659.25, 784, 880];
+let ambientScheduler: ReturnType<typeof setInterval> | null = null;
+let nextStepTime     = 0;
+let currentStep      = 0;
+let currentPattern   = 0;
+let arpNoteIdx       = 0;
 
 export function startAmbient() {
   if (ambientRunning || typeof window === "undefined") return;
   const ctx = getCtx();
   if (!ctx) return;
 
-  // Resume suspended context (required after page reload on iOS/Android)
   const doStart = () => {
     ambientRunning = true;
+    nextStepTime   = ctx.currentTime + 0.05;
+    currentStep    = 0;
+    currentPattern = 0;
+    arpNoteIdx     = 0;
 
+    // Master gain
     const master = ctx.createGain();
     master.gain.value = getMuted() ? 0 : AMBIENT_VOL;
     master.connect(ctx.destination);
     ambientMasterGain = master;
 
-    // Warm low-pass
+    // Shared warm low-pass
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
-    lp.frequency.value = 1800;
-    lp.Q.value = 0.7;
+    lp.frequency.value = 2200;
+    lp.Q.value = 0.5;
     lp.connect(master);
 
-    // Drone pad — phone-audible A-minor voicing (220Hz+)
-    const drones: [number, number, number][] = [
-      [220,  -4, 0.14],  // A3
-      [330,   5, 0.10],  // E4
-      [440,  -2, 0.09],  // A4
-      [660,   6, 0.06],  // E5
+    // Pad drone — 4 detuned sines with slow LFO
+    const padDefs: [number, number, number][] = [
+      [220, -5, 0.10],
+      [330,  4, 0.07],
+      [440, -3, 0.06],
+      [660,  7, 0.04],
     ];
-
-    drones.forEach(([freq, detune, amp], i) => {
+    padDefs.forEach(([freq, detune, amp], i) => {
       const dg = ctx.createGain();
       dg.gain.value = amp;
       dg.connect(lp);
-
-      const droneOsc = ctx.createOscillator();
-      droneOsc.type = "sine";
-      droneOsc.frequency.value = freq;
-      droneOsc.detune.value = detune;
-      droneOsc.connect(dg);
-      droneOsc.start();
-
-      // Per-voice breathing LFO
+      const osc = ctx.createOscillator();
+      osc.type = "sine"; osc.frequency.value = freq; osc.detune.value = detune;
+      osc.connect(dg); osc.start();
+      // Breathing LFO
       const lfo = ctx.createOscillator();
-      lfo.type = "sine";
-      lfo.frequency.value = 0.07 + i * 0.02;
-      const lfoAmp = ctx.createGain();
-      lfoAmp.gain.value = amp * 0.4;
-      lfo.connect(lfoAmp);
-      lfoAmp.connect(dg.gain);
-      lfo.start();
+      lfo.frequency.value = 0.06 + i * 0.017;
+      const la = ctx.createGain(); la.gain.value = amp * 0.45;
+      lfo.connect(la); la.connect(dg.gain); lfo.start();
     });
 
-    scheduleMelodicNote(ctx, lp);
+    // Lookahead scheduler — fires every 25ms, schedules steps up to 120ms ahead
+    ambientScheduler = setInterval(() => {
+      if (!ambientRunning) return;
+      while (nextStepTime < ctx.currentTime + LOOKAHEAD) {
+        scheduleStep(ctx, lp, nextStepTime, currentStep);
+        currentStep = (currentStep + 1) % 32; // 32 steps = 2 bars
+        if (currentStep === 0) {
+          currentPattern = (currentPattern + 1) % ARP_PATTERNS.length;
+        }
+        nextStepTime += STEP_SEC;
+      }
+    }, TICK_MS);
   };
 
-  if (ctx.state === "running") {
-    doStart();
-  } else {
-    ctx.resume().then(doStart).catch(() => {});
-  }
+  if (ctx.state === "running") doStart();
+  else ctx.resume().then(doStart).catch(() => {});
 }
 
-function scheduleMelodicNote(ctx: AudioContext, dest: AudioNode) {
-  if (!ambientRunning) return;
-  const delay = 2500 + Math.random() * 4500;
-  ambientMelodicTimer = setTimeout(() => {
-    if (!ambientRunning) return;
-    const freq = PENTATONIC[Math.floor(Math.random() * PENTATONIC.length)];
-    const t = ctx.currentTime + 0.05;
+function scheduleStep(ctx: AudioContext, dest: AudioNode, t: number, step: number) {
+  const pattern = ARP_PATTERNS[currentPattern];
+  const stepIn2Bar = step % 32;
 
-    const ng = ctx.createGain();
-    ng.gain.value = 0;
-    ng.connect(dest);
+  // Soft pulse on beats 1 and 3 of each bar (steps 0, 8, 16, 24)
+  if (stepIn2Bar % 8 === 0) {
+    const pg = ctx.createGain(); pg.gain.value = 0; pg.connect(dest);
+    const po = ctx.createOscillator();
+    po.type = "sine"; po.frequency.value = 200;
+    po.connect(pg);
+    pg.gain.setValueAtTime(0, t);
+    pg.gain.linearRampToValueAtTime(0.08, t + 0.008);
+    pg.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    po.start(t); po.stop(t + 0.2);
+  }
 
-    const no = ctx.createOscillator();
-    no.type = "sine";
-    no.frequency.value = freq;
-    no.detune.value = (Math.random() - 0.5) * 6;
-    no.connect(ng);
+  // Arpeggio — only on steps defined by the current pattern
+  const localStep = stepIn2Bar % 16; // pattern is per bar (16 steps)
+  if (pattern.includes(localStep)) {
+    const freq = ARP_NOTES[arpNoteIdx % ARP_NOTES.length];
+    arpNoteIdx++;
 
-    ng.gain.setTargetAtTime(0.12, t, 0.35);
-    ng.gain.setTargetAtTime(0,    t + 1.0, 1.4);
-    no.start(t);
-    no.stop(t + 6);
+    const ag = ctx.createGain(); ag.gain.value = 0; ag.connect(dest);
+    const ao = ctx.createOscillator();
+    ao.type = "sine"; ao.frequency.value = freq;
+    ao.detune.value = (Math.random() - 0.5) * 5;
+    ao.connect(ag);
 
-    scheduleMelodicNote(ctx, dest);
-  }, delay);
+    const dur = STEP_SEC * (1.5 + Math.random() * 1.5); // slight length variation
+    ag.gain.setValueAtTime(0, t);
+    ag.gain.linearRampToValueAtTime(0.13, t + 0.018);
+    ag.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    ao.start(t); ao.stop(t + dur + 0.02);
+  }
 }
 
 export function stopAmbient() {
   ambientRunning = false;
-  if (ambientMelodicTimer) clearTimeout(ambientMelodicTimer);
+  if (ambientScheduler) { clearInterval(ambientScheduler); ambientScheduler = null; }
   if (ambientMasterGain) {
     const ctx = getCtx();
-    if (ctx) ambientMasterGain.gain.setTargetAtTime(0, ctx.currentTime, 0.8);
+    if (ctx) ambientMasterGain.gain.setTargetAtTime(0, ctx.currentTime, 0.6);
   }
 }
 
@@ -442,9 +479,7 @@ export function updateAmbientMute() {
   const ctx = getCtx();
   if (!ctx) return;
   ambientMasterGain.gain.setTargetAtTime(
-    getMuted() ? 0 : AMBIENT_VOL,
-    ctx.currentTime,
-    0.4
+    getMuted() ? 0 : AMBIENT_VOL, ctx.currentTime, 0.4
   );
 }
 
