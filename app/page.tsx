@@ -70,7 +70,13 @@ function App({ onMount }: { onMount?: () => void }) {
     typeof window !== "undefined" && localStorage.getItem("slotPlayedDate") === today
   );
 
-  useEffect(() => { processDecay(); onMount?.(); }, []);
+  useEffect(() => {
+    processDecay();
+    // For returning users: audio context may be suspended until first tap
+    const resume = () => { onMount?.(); document.removeEventListener("touchstart", resume); document.removeEventListener("click", resume); };
+    document.addEventListener("touchstart", resume, { once: true });
+    document.addEventListener("click", resume, { once: true });
+  }, []);
 
   const todayHabits = habits.filter((h) => {
     if (h.schedule.type === "daily") return true;
