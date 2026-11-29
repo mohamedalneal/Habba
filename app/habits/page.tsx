@@ -162,8 +162,8 @@ function HabitFormFields({
     <div className="space-y-5">
       {/* Category */}
       <div>
-        <p className="text-[10px] font-semibold uppercase tracking-widest mb-2" style={{ color: tk.textSec }}>Category</p>
-        <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+        <p className="text-[10px] font-semibold uppercase tracking-widest mb-2.5" style={{ color: tk.textSec }}>Category</p>
+        <div className="flex flex-col gap-2">
           {categories.map((c) => {
             const selected = c.id === form.categoryId;
             return (
@@ -173,23 +173,31 @@ function HabitFormFields({
                   const opts = getIconsForCategory(c.id);
                   setForm((f) => ({ ...f, categoryId: c.id, iconName: opts[0] }));
                 }}
-                className="flex items-center gap-2 px-3 py-2 rounded-xl border whitespace-nowrap text-sm font-medium transition-all"
+                className="flex items-center gap-3 w-full px-4 py-3 rounded-2xl border transition-all text-left"
                 style={selected
-                  ? { borderColor: c.color, background: `${c.color}22`, color: c.color }
-                  : { borderColor: tk.borderMid, color: tk.textSec, background: tk.surface2 }}
+                  ? { borderColor: c.color, background: `${c.color}18`, color: c.color }
+                  : { borderColor: `${c.color}30`, color: tk.textSec, background: `${c.color}08` }}
               >
-                <CatIcon name={c.iconName} size={16} />
-                {c.name}
+                <span
+                  className="flex items-center justify-center w-8 h-8 rounded-xl flex-shrink-0"
+                  style={{ background: selected ? `${c.color}28` : `${c.color}14` }}
+                >
+                  <CatIcon name={c.iconName} size={16} strokeWidth={1.8} style={{ color: c.color }} />
+                </span>
+                <span className="font-semibold text-sm" style={{ color: selected ? c.color : tk.text }}>{c.name}</span>
+                {selected && (
+                  <span className="ml-auto w-2 h-2 rounded-full flex-shrink-0" style={{ background: c.color }} />
+                )}
               </button>
             );
           })}
           {!isEdit && (
             <button
               onClick={() => setShowCategoryForm(!showCategoryForm)}
-              className="flex items-center gap-1 px-3 py-2 rounded-xl border border-dashed text-sm"
+              className="flex items-center gap-2 w-full px-4 py-3 rounded-2xl border border-dashed text-sm"
               style={{ borderColor: tk.borderMid, color: tk.textSec }}
             >
-              <Plus size={14} /> Custom
+              <Plus size={14} /> Custom category
             </button>
           )}
         </div>

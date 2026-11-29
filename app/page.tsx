@@ -1,7 +1,7 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronDown, Zap, Sun, Moon, Flame, CheckCheck } from "lucide-react";
+import { ChevronDown, Zap, Sun, Moon, Flame, CheckCheck, X } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
   LineChart, Line, Legend,
@@ -428,77 +428,229 @@ function App({ onMount }: { onMount?: () => void }) {
 
 // ── Welcome screen ────────────────────────────────────────────────────────────
 
-function WelcomeScreen({ onStart, lang, tk }: { onStart: () => void; lang: Lang; tk: ThemeTokens }) {
+function OrganicWave() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current!;
+    const ctx = canvas.getContext("2d")!;
+    let frame = 0;
+    let raf: number;
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    function draw() {
+      const W = canvas.width;
+      const H = canvas.height;
+      const t = frame * 0.009;
+      const s = (sp: number, ph = 0) => Math.sin(t * sp + ph);
+      const c = (sp: number, ph = 0) => Math.cos(t * sp + ph);
+
+      // ── Background ──
+      ctx.fillStyle = "#070112";
+      ctx.fillRect(0, 0, W, H);
+
+      // Animated control offsets (each on its own slow cycle)
+      const a1 = s(0.55, 0.0), a2 = c(0.62, 1.2), a3 = s(0.48, 2.5), a4 = c(0.57, 0.8);
+
+      // The crest: the bright pink meeting point of both wave faces
+      const cx = W * (0.53 + 0.05 * s(0.50));
+      const cy = H * (0.44 + 0.06 * c(0.43));
+
+      // ── UPPER-LEFT WAVE FACE ──────────────────────────────────────────────
+      // Visualise it as the lit face of a dune/hill sweeping from the left.
+      // Ridge (outer/top edge of the lit face) arcs from left → up high → down to crest.
+      // Base  (inner/bottom edge) is a shallower parallel arc → back to crest.
+      const ulRx = -W * 0.18, ulRy = H * (0.52 + 0.04 * s(0.38));
+      const ulBx = -W * 0.18, ulBy = H * (0.76 + 0.03 * s(0.32, 1));
+
+      ctx.save();
+      ctx.beginPath();
+      // Ridge: left → high arch → crest
+      ctx.moveTo(ulRx, ulRy);
+      ctx.bezierCurveTo(
+        W * (0.02 + 0.025 * a1), H * (0.17 + 0.03 * a2),
+        W * (0.26 + 0.02  * a3), H * (0.08 + 0.03 * a4),
+        W * (0.39 + 0.02  * a2), H * (0.21 + 0.03 * a1)
+      );
+      ctx.bezierCurveTo(
+        W * (0.45 + 0.015 * a4), H * (0.31 + 0.025 * a3),
+        W * (0.50 + 0.01  * a1), H * (0.38 + 0.02  * a2),
+        cx, cy
+      );
+      // Base: crest → lower shallower arc → back to left
+      ctx.bezierCurveTo(
+        W * (0.45 + 0.015 * a3), H * (0.54 + 0.03 * a4),
+        W * (0.27 + 0.02  * a2), H * (0.61 + 0.025 * a1),
+        W * (0.07 + 0.02  * a4), H * (0.68 + 0.02  * a3)
+      );
+      ctx.bezierCurveTo(
+        W * (-0.04 + 0.01 * a1), H * (0.73 + 0.02 * a2),
+        ulBx + W * 0.04, ulBy,
+        ulBx, ulBy
+      );
+      ctx.closePath();
+
+      const ulFill = ctx.createRadialGradient(cx, cy, 0, cx, cy, W * 0.72);
+      ulFill.addColorStop(0,    "rgba(210, 18, 80,  0.50)");
+      ulFill.addColorStop(0.10, "rgba(180, 10, 68,  0.36)");
+      ulFill.addColorStop(0.28, "rgba(120, 26, 118, 0.22)");
+      ulFill.addColorStop(0.52, "rgba(62,  28, 120, 0.12)");
+      ulFill.addColorStop(0.78, "rgba(28,  12, 72,  0.05)");
+      ulFill.addColorStop(1,    "rgba(8,   3,  28,  0)");
+      ctx.fillStyle = ulFill;
+      ctx.fill();
+      ctx.restore();
+
+      // Ridge highlight — specular edge along the upper-left crest line
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(ulRx, ulRy);
+      ctx.bezierCurveTo(
+        W * (0.02 + 0.025 * a1), H * (0.17 + 0.03 * a2),
+        W * (0.26 + 0.02  * a3), H * (0.08 + 0.03 * a4),
+        W * (0.39 + 0.02  * a2), H * (0.21 + 0.03 * a1)
+      );
+      ctx.bezierCurveTo(
+        W * (0.45 + 0.015 * a4), H * (0.31 + 0.025 * a3),
+        W * (0.50 + 0.01  * a1), H * (0.38 + 0.02  * a2),
+        cx, cy
+      );
+      const rg1 = ctx.createLinearGradient(ulRx, ulRy, cx, cy);
+      rg1.addColorStop(0,   "rgba(100, 72, 170, 0.10)");
+      rg1.addColorStop(0.6, "rgba(165, 95, 200, 0.18)");
+      rg1.addColorStop(1,   "rgba(230, 45, 110,  0.38)");
+      ctx.strokeStyle = rg1;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.restore();
+
+      // ── LOWER-RIGHT WAVE FACE ─────────────────────────────────────────────
+      // The mirror dune: crest fans out to the lower-right.
+      const lrRx = W * 1.18, lrRy = H * (0.50 + 0.03 * a2);
+      const lrBx = W * 1.18, lrBy = H * (0.70 + 0.03 * a1);
+
+      ctx.save();
+      ctx.beginPath();
+      // Ridge: crest → sweeps right
+      ctx.moveTo(cx, cy);
+      ctx.bezierCurveTo(
+        W * (0.60 + 0.015 * a2), H * (0.50 + 0.025 * a1),
+        W * (0.73 + 0.02  * a4), H * (0.56 + 0.03  * a3),
+        lrRx, lrRy
+      );
+      // Base: right edge → shallower arc back to near-crest
+      ctx.lineTo(lrBx, lrBy);
+      ctx.bezierCurveTo(
+        W * (0.79 + 0.02 * a3), H * (0.75 + 0.03 * a4),
+        W * (0.63 + 0.015 * a2), H * (0.67 + 0.025 * a1),
+        cx + W * 0.01, cy + H * 0.022
+      );
+      ctx.closePath();
+
+      const lrFill = ctx.createRadialGradient(cx, cy, 0, cx, cy, W * 0.72);
+      lrFill.addColorStop(0,    "rgba(255, 22, 96,  0.92)");
+      lrFill.addColorStop(0.07, "rgba(225, 12, 82,  0.72)");
+      lrFill.addColorStop(0.20, "rgba(160, 32, 132, 0.48)");
+      lrFill.addColorStop(0.42, "rgba(82,  34, 142, 0.26)");
+      lrFill.addColorStop(0.68, "rgba(38,  18, 95,  0.10)");
+      lrFill.addColorStop(1,    "rgba(8,   3,  28,  0)");
+      ctx.fillStyle = lrFill;
+      ctx.fill();
+      ctx.restore();
+
+      // Ridge highlight — lower-right crest edge
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.bezierCurveTo(
+        W * (0.60 + 0.015 * a2), H * (0.50 + 0.025 * a1),
+        W * (0.73 + 0.02  * a4), H * (0.56 + 0.03  * a3),
+        lrRx, lrRy
+      );
+      const rg2 = ctx.createLinearGradient(cx, cy, lrRx, lrRy);
+      rg2.addColorStop(0,   "rgba(230, 45, 110,  0.38)");
+      rg2.addColorStop(0.45, "rgba(155, 88, 200, 0.18)");
+      rg2.addColorStop(1,   "rgba(80,  60,  148, 0.08)");
+      ctx.strokeStyle = rg2;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.restore();
+
+      // ── ATMOSPHERE ────────────────────────────────────────────────────────
+      // Lavender haze where the upper-left wave originates
+      const atm1 = ctx.createRadialGradient(W * 0.08, H * 0.12, 0, W * 0.08, H * 0.12, W * 0.52);
+      atm1.addColorStop(0, "rgba(90, 58, 170, 0.24)");
+      atm1.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = atm1;
+      ctx.fillRect(0, 0, W, H);
+
+      // Lavender haze lower-right (where the wave exits)
+      const atm2 = ctx.createRadialGradient(W * 0.9, H * 0.82, 0, W * 0.9, H * 0.82, W * 0.48);
+      atm2.addColorStop(0, "rgba(55, 38, 115, 0.20)");
+      atm2.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = atm2;
+      ctx.fillRect(0, 0, W, H);
+
+      // ── VIGNETTE ─────────────────────────────────────────────────────────
+      const vig = ctx.createRadialGradient(W / 2, H / 2, H * 0.16, W / 2, H / 2, H * 0.90);
+      vig.addColorStop(0, "rgba(0,0,0,0)");
+      vig.addColorStop(1, "rgba(4,1,12,0.88)");
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, W, H);
+
+      frame++;
+      raf = requestAnimationFrame(draw);
+    }
+
+    draw();
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", resize); };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }}
+    />
+  );
+}
+
+function WelcomeScreen({ onStart, lang }: { onStart: () => void; lang: Lang; tk: ThemeTokens }) {
   return (
     <motion.div
       className="fixed inset-0 flex flex-col items-center justify-center px-8 text-center z-50 overflow-hidden"
-      style={{ background: "#0F0F24" }}
+      style={{ background: "#090414" }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.8 }}
+      transition={{ duration: 1 }}
     >
-      {/* Animated gradient blobs */}
-      <motion.div
-        className="absolute pointer-events-none"
-        style={{
-          width: 600, height: 600, borderRadius: "50%",
-          background: "radial-gradient(circle, #FF6B6B18 0%, transparent 65%)",
-          top: -120, right: -160,
-        }}
-        animate={{ x: [0, 30, -20, 10, 0], y: [0, -20, 30, -10, 0], scale: [1, 1.08, 0.95, 1.04, 1] }}
-        transition={{ duration: 14, repeat: Infinity, ease: "easeInOut" }}
-      />
-      <motion.div
-        className="absolute pointer-events-none"
-        style={{
-          width: 500, height: 500, borderRadius: "50%",
-          background: "radial-gradient(circle, #5B8DEF14 0%, transparent 65%)",
-          bottom: -80, left: -120,
-        }}
-        animate={{ x: [0, -25, 20, -10, 0], y: [0, 25, -15, 20, 0], scale: [1, 0.94, 1.06, 0.98, 1] }}
-        transition={{ duration: 18, repeat: Infinity, ease: "easeInOut", delay: 2 }}
-      />
-      <motion.div
-        className="absolute pointer-events-none"
-        style={{
-          width: 300, height: 300, borderRadius: "50%",
-          background: "radial-gradient(circle, #A78EF510 0%, transparent 65%)",
-          bottom: "30%", right: -60,
-        }}
-        animate={{ x: [0, 20, -10, 15, 0], y: [0, -30, 20, -5, 0] }}
-        transition={{ duration: 11, repeat: Infinity, ease: "easeInOut", delay: 1 }}
-      />
+      {/* Living organism canvas background */}
+      <OrganicWave />
 
       {/* Logo */}
       <motion.div
         initial={{ opacity: 0, y: 30 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.3, duration: 0.7, ease: "easeOut" }}
-        className="mb-10"
+        transition={{ delay: 0.4, duration: 0.8, ease: "easeOut" }}
+        className="relative z-10 mb-10"
       >
         <p
           className="select-none leading-none"
           style={{
             fontFamily: "var(--font-nunito), var(--font-geist), sans-serif",
-            fontSize: 72,
+            fontSize: 76,
             fontWeight: 800,
             letterSpacing: "-0.03em",
-            color: "#E8E8FF",
+            color: "#EAE8FF",
+            textShadow: "0 0 60px rgba(255,18,100,0.20), 0 0 120px rgba(180,120,255,0.12)",
           }}
         >
           habba
-        </p>
-        <p
-          className="mt-1"
-          style={{
-            fontFamily: "var(--font-cairo), sans-serif",
-            fontSize: 22,
-            fontWeight: 600,
-            color: "#6B6BAA",
-            letterSpacing: "0.05em",
-          }}
-        >
-          حبة
         </p>
       </motion.div>
 
@@ -506,11 +658,11 @@ function WelcomeScreen({ onStart, lang, tk }: { onStart: () => void; lang: Lang;
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.55, duration: 0.6 }}
-        className="space-y-2 mb-14 max-w-xs"
+        transition={{ delay: 0.65, duration: 0.6 }}
+        className="relative z-10 mb-16 max-w-xs"
       >
-        <p className="text-sm leading-relaxed" style={{ color: "#6B6BAA" }}>
-          {t(lang, "welcomeSub")}
+        <p className="text-base font-medium leading-snug" style={{ color: "#C8C4E8" }}>
+          {t(lang, "welcomeHeadline1")}<br />{t(lang, "welcomeHeadline2")}
         </p>
       </motion.div>
 
@@ -519,16 +671,16 @@ function WelcomeScreen({ onStart, lang, tk }: { onStart: () => void; lang: Lang;
         onClick={onStart}
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.75, duration: 0.5 }}
+        transition={{ delay: 0.85, duration: 0.5 }}
         whileTap={{ scale: 0.96 }}
-        className="w-full max-w-xs py-4 rounded-full font-black text-white text-sm uppercase tracking-widest"
+        className="relative z-10 w-full max-w-xs py-4 rounded-full font-black text-white text-sm uppercase tracking-widest"
         style={{
-          background: "linear-gradient(135deg, #FF6B6B 0%, #5B8DEF 100%)",
-          boxShadow: "0 0 40px #FF6B6B30, 0 8px 32px rgba(0,0,0,0.4)",
+          background: "linear-gradient(135deg, #FF1264 0%, #5B8DEF 100%)",
+          boxShadow: "0 0 40px rgba(255,18,100,0.35), 0 8px 32px rgba(0,0,0,0.5)",
           letterSpacing: "0.14em",
         }}
       >
-        {t(lang, "welcomeCta")}
+        Build your system
       </motion.button>
     </motion.div>
   );
@@ -635,8 +787,23 @@ function DomainHub({
                     key={cat.id}
                     className="absolute flex flex-col items-center gap-0.5"
                     style={{ left: x - ringSize / 2, top: y - ringSize / 2 }}
-                    animate={{ x: drift.x, y: drift.y }}
-                    transition={{ duration: drift.dur, repeat: Infinity, ease: "easeInOut", delay: i * 0.5 }}
+                    animate={{
+                      x: drift.x,
+                      y: drift.y,
+                      scale: [1, 1.22, 0.91, 1.13, 0.97, 1],
+                    }}
+                    transition={{
+                      x: { duration: drift.dur, repeat: Infinity, ease: "easeInOut", delay: i * 0.5 },
+                      y: { duration: drift.dur, repeat: Infinity, ease: "easeInOut", delay: i * 0.5 },
+                      scale: {
+                        duration: 0.52,
+                        repeat: Infinity,
+                        repeatDelay: 0.85,
+                        ease: "easeOut",
+                        delay: i * 0.13,
+                        times: [0, 0.14, 0.30, 0.50, 0.76, 1],
+                      },
+                    }}
                   >
                     <RingProgress pct={pct} color={cat.color} size={ringSize} strokeWidth={4} trackColor={tk.surface2}>
                       <CatIcon name={cat.iconName} size={20} style={{ color: hasHabits ? cat.color : `${cat.color}55` }} strokeWidth={hasHabits ? 2 : 1.5} />
@@ -949,12 +1116,26 @@ function CategoryWeekCard({
 
 // ── Daily slot modal ──────────────────────────────────────────────────────────
 
-const SLOT_SYMBOLS = ["7️⃣", "⭐", "🍒", "🔔", "💎", "🍋", "🎯"];
+const SLOT_ICONS = ["Star", "Zap", "Flame", "Target", "Trophy", "Sparkles", "Globe"] as const;
+type SlotIcon = typeof SLOT_ICONS[number];
+const SLOT_COLORS: Record<SlotIcon, string> = {
+  Star:     "#FFB347",
+  Zap:      "#FF6B6B",
+  Flame:    "#FF8FA3",
+  Target:   "#3ECFA0",
+  Trophy:   "#A78EF5",
+  Sparkles: "#5B8DEF",
+  Globe:    "#38D1F0",
+};
+const JACKPOT_ICON: SlotIcon = "Star";
 
 function DailySlotModal({ open, onClose, onSpun }: { open: boolean; onClose: () => void; onSpun: () => void }) {
   const { rewards } = useRewardStore();
-  const [reels, setReels] = useState<[string[], string[], string[]]>([
-    ["7️⃣", "⭐", "🍒"], ["🔔", "💎", "🍋"], ["🎯", "7️⃣", "⭐"],
+  const { theme } = useSettingsStore();
+  const tk = getTheme(theme);
+
+  const [reels, setReels] = useState<[SlotIcon[], SlotIcon[], SlotIcon[]]>([
+    ["Star", "Zap", "Flame"], ["Target", "Trophy", "Sparkles"], ["Globe", "Star", "Zap"],
   ]);
   const [spinning, setSpinning] = useState([false, false, false]);
   const [spunToday, setSpunToday] = useState(false);
@@ -962,19 +1143,21 @@ function DailySlotModal({ open, onClose, onSpun }: { open: boolean; onClose: () 
 
   useEffect(() => {
     if (open) {
-      setReels([["7️⃣", "⭐", "🍒"], ["🔔", "💎", "🍋"], ["🎯", "7️⃣", "⭐"]]);
+      setReels([["Star", "Zap", "Flame"], ["Target", "Trophy", "Sparkles"], ["Globe", "Star", "Zap"]]);
       setSpinning([false, false, false]);
       setSpunToday(false);
       setResult(null);
     }
   }, [open]);
 
-  function pickSymbol() { return SLOT_SYMBOLS[Math.floor(Math.random() * SLOT_SYMBOLS.length)]; }
+  function pickIcon(): SlotIcon { return SLOT_ICONS[Math.floor(Math.random() * SLOT_ICONS.length)]; }
 
   function spinReels() {
     if (spinning.some(Boolean) || spunToday) return;
-    const force777 = Math.random() < 0.03;
-    const finalMids: [string, string, string] = force777 ? ["7️⃣", "7️⃣", "7️⃣"] : [pickSymbol(), pickSymbol(), pickSymbol()];
+    const forceJackpot = Math.random() < 0.03;
+    const finalMids: [SlotIcon, SlotIcon, SlotIcon] = forceJackpot
+      ? [JACKPOT_ICON, JACKPOT_ICON, JACKPOT_ICON]
+      : [pickIcon(), pickIcon(), pickIcon()];
     const delays = [1000 + Math.random() * 500, 1400 + Math.random() * 600, 1800 + Math.random() * 400] as [number, number, number];
     setSpinning([true, true, true]);
     setResult(null);
@@ -982,33 +1165,33 @@ function DailySlotModal({ open, onClose, onSpun }: { open: boolean; onClose: () 
 
     delays.forEach((delay, idx) => {
       const intervalId = setInterval(() => {
-        setReels((prev) => { const n = [...prev] as [string[], string[], string[]]; n[idx] = [pickSymbol(), pickSymbol(), pickSymbol()]; return n; });
+        setReels((prev) => { const n = [...prev] as [SlotIcon[], SlotIcon[], SlotIcon[]]; n[idx] = [pickIcon(), pickIcon(), pickIcon()]; return n; });
         playSlotTick();
       }, 80);
       setTimeout(() => {
         clearInterval(intervalId);
         playReelStop(idx);
         setSpinning((prev) => { const n = [...prev] as [boolean, boolean, boolean]; n[idx] = false; return n; });
-        setReels((prev) => { const n = [...prev] as [string[], string[], string[]]; n[idx] = [pickSymbol(), finalMids[idx], pickSymbol()]; return n; });
+        setReels((prev) => { const n = [...prev] as [SlotIcon[], SlotIcon[], SlotIcon[]]; n[idx] = [pickIcon(), finalMids[idx], pickIcon()]; return n; });
         if (idx === 2) {
           setSpunToday(true);
           onSpun();
           const [a, b, c] = finalMids;
           const isMatch = a === b && b === c;
-          const is777 = isMatch && a === "7️⃣";
-          if (is777) {
+          const isJackpot = isMatch && a === JACKPOT_ICON;
+          if (isJackpot) {
             const r = rewards.find((r) => r.rarity === "legendary") ?? rewards[0];
-            setResult({ win: true, legendary: true, label: "JACKPOT! 777!", reward: r ? { name: r.name, emoji: r.emoji } : undefined });
+            setResult({ win: true, legendary: true, label: "JACKPOT!", reward: r ? { name: r.name, emoji: r.emoji } : undefined });
             playJackpot();
-            confetti({ particleCount: 200, spread: 120, origin: { y: 0.4 }, colors: ["#FF9500", "#FFD60A", "#ffffff"] });
+            confetti({ particleCount: 200, spread: 120, origin: { y: 0.4 }, colors: ["#FFB347", "#FF6B6B", "#fff"] });
           } else if (isMatch) {
             const pool = rewards.filter((r) => r.rarity !== "legendary");
             const r = pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : rewards[Math.floor(Math.random() * rewards.length)];
-            setResult({ win: true, legendary: false, label: `${a}${a}${a} — You win!`, reward: r ? { name: r.name, emoji: r.emoji } : undefined });
+            setResult({ win: true, legendary: false, label: "You win!", reward: r ? { name: r.name, emoji: r.emoji } : undefined });
             playWin();
-            confetti({ particleCount: 100, spread: 80, origin: { y: 0.4 } });
+            confetti({ particleCount: 100, spread: 80, origin: { y: 0.4 }, colors: ["#3ECFA0", "#5B8DEF", "#fff"] });
           } else {
-            setResult({ win: false, legendary: false, label: "Try Again — +10 XP consolation!" });
+            setResult({ win: false, legendary: false, label: "Almost — try again tomorrow" });
           }
         }
       }, delay);
@@ -1022,64 +1205,119 @@ function DailySlotModal({ open, onClose, onSpun }: { open: boolean; onClose: () 
       {open && (
         <motion.div
           className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ background: "rgba(0,0,0,0.85)" }}
+          style={{ background: "rgba(0,0,0,0.80)" }}
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
           onClick={onClose}
         >
           <motion.div
             className="relative w-full max-w-sm rounded-3xl overflow-hidden"
-            style={{ background: "#1C1C1E", border: "1px solid #2C2C2E" }}
-            initial={{ scale: 0.8, y: 40 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.8, y: 40 }}
+            style={{ background: tk.surface, border: `1px solid ${tk.borderMid}` }}
+            initial={{ scale: 0.85, y: 40 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.85, y: 40 }}
             transition={{ type: "spring", damping: 18, stiffness: 120 }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-5 pt-5 pb-2">
-              <p className="text-lg font-black text-white tracking-wide">🎰 Daily Slot</p>
-              <button onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center text-white/60 hover:text-white" style={{ background: "#2C2C2E" }}>✕</button>
+            {/* Header */}
+            <div className="flex items-center justify-between px-5 pt-5 pb-3">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: tk.textSec }}>Daily</p>
+                <p className="text-lg font-black" style={{ color: tk.text }}>Slot Machine</p>
+              </div>
+              <button
+                onClick={onClose}
+                className="w-8 h-8 rounded-full flex items-center justify-center"
+                style={{ background: tk.surface2, color: tk.textSec }}
+              >
+                <X size={14} />
+              </button>
             </div>
-            <div className="px-5 py-4">
-              <div className="relative rounded-2xl overflow-hidden" style={{ background: "#0A0A0A", border: "2px solid #3A3A3C" }}>
-                <div className="absolute left-0 right-0 z-10 pointer-events-none" style={{ top: "50%", transform: "translateY(-50%)", height: 2, background: "rgba(255,59,48,0.9)", boxShadow: "0 0 8px #FF3B30" }} />
-                <div className="grid grid-cols-3 divide-x divide-white/10">
+
+            <div className="px-5 pb-5">
+              {/* Reel window */}
+              <div
+                className="relative rounded-2xl overflow-hidden"
+                style={{ background: tk.bg, border: `1.5px solid ${tk.borderMid}` }}
+              >
+                {/* Center indicator line */}
+                <div
+                  className="absolute left-3 right-3 z-10 pointer-events-none rounded-full"
+                  style={{
+                    top: "50%", transform: "translateY(-50%)", height: 2,
+                    background: `linear-gradient(90deg, transparent, ${tk.accent}, ${tk.accent2}, transparent)`,
+                  }}
+                />
+                <div className="grid grid-cols-3" style={{ borderColor: tk.borderMid }}>
                   {reels.map((reel, ri) => (
-                    <div key={ri} className="flex flex-col items-center py-2 gap-1 overflow-hidden" style={{ height: 150 }}>
-                      {reel.map((sym, si) => (
-                        <motion.div
-                          key={`${ri}-${si}-${sym}`}
-                          className="flex items-center justify-center"
-                          style={{ fontSize: si === 1 ? 40 : 26, height: si === 1 ? 58 : 40, opacity: si === 1 ? 1 : 0.35 }}
-                          animate={spinning[ri] ? { y: [0, -8, 8, 0] } : {}}
-                          transition={{ duration: 0.12, repeat: spinning[ri] ? Infinity : 0 }}
-                        >
-                          {sym}
-                        </motion.div>
-                      ))}
+                    <div
+                      key={ri}
+                      className="flex flex-col items-center justify-around py-3 overflow-hidden"
+                      style={{ height: 160, borderRight: ri < 2 ? `1px solid ${tk.borderMid}` : "none" }}
+                    >
+                      {reel.map((icon, si) => {
+                        const isMid = si === 1;
+                        const iconColor = SLOT_COLORS[icon];
+                        return (
+                          <motion.div
+                            key={`${ri}-${si}-${icon}`}
+                            className="flex items-center justify-center rounded-xl"
+                            style={{
+                              width: isMid ? 52 : 36, height: isMid ? 52 : 36,
+                              background: isMid ? `${iconColor}18` : "transparent",
+                              opacity: isMid ? 1 : 0.25,
+                            }}
+                            animate={spinning[ri] ? { y: [0, -6, 6, 0] } : {}}
+                            transition={{ duration: 0.1, repeat: spinning[ri] ? Infinity : 0 }}
+                          >
+                            <CatIcon name={icon} size={isMid ? 24 : 16} style={{ color: iconColor }} strokeWidth={isMid ? 1.5 : 1.5} />
+                          </motion.div>
+                        );
+                      })}
                     </div>
                   ))}
                 </div>
               </div>
+
+              {/* Result */}
               <AnimatePresence>
                 {result && (
                   <motion.div
                     initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-                    className="mt-4 rounded-2xl p-4 text-center space-y-1"
-                    style={{ background: result.win ? (result.legendary ? "#FF950022" : "#3ECFA022") : "#2C2C2E" }}
+                    className="mt-3 rounded-2xl p-4 text-center space-y-1"
+                    style={{
+                      background: result.win
+                        ? result.legendary ? `${tk.accent}18` : `#3ECFA018`
+                        : tk.surface2,
+                      border: `1px solid ${result.win ? (result.legendary ? tk.accent : "#3ECFA0") : tk.borderMid}`,
+                    }}
                   >
-                    <p className="font-bold text-base" style={{ color: result.win ? (result.legendary ? "#FF9500" : "#3ECFA0") : "#8E8E93" }}>{result.label}</p>
-                    {result.win && result.reward && <p className="text-sm text-white/80">{result.reward.emoji} {result.reward.name}</p>}
-                    {result.win && !result.reward && <p className="text-xs text-white/50">Add rewards in settings to claim prizes!</p>}
+                    <p className="font-black text-base" style={{ color: result.win ? (result.legendary ? tk.accent : "#3ECFA0") : tk.textSec }}>
+                      {result.label}
+                    </p>
+                    {result.win && result.reward && (
+                      <p className="text-sm" style={{ color: tk.text }}>{result.reward.emoji} {result.reward.name}</p>
+                    )}
+                    {result.win && !result.reward && (
+                      <p className="text-xs" style={{ color: tk.textSec }}>Add rewards to claim prizes!</p>
+                    )}
                   </motion.div>
                 )}
               </AnimatePresence>
-              <motion.button
+
+              {/* Spin button */}
+              <button
                 onClick={spinReels}
                 disabled={spinning.some(Boolean) || spunToday}
-                whileTap={{ scale: 0.96 }}
-                className="mt-4 w-full py-4 rounded-2xl font-black text-lg text-white tracking-wider"
-                style={{ background: spinning.some(Boolean) || spunToday ? "#3A3A3C" : "linear-gradient(135deg, #FF3B30 0%, #FF9500 100%)", opacity: spinning.some(Boolean) || spunToday ? 0.5 : 1 }}
+                className="mt-3 w-full py-4 rounded-full font-black text-sm uppercase tracking-widest text-white transition-all active:scale-[0.97]"
+                style={{
+                  background: spinning.some(Boolean) || spunToday
+                    ? tk.surface2
+                    : `linear-gradient(90deg, ${tk.accent}, ${tk.accent2})`,
+                  color: spinning.some(Boolean) || spunToday ? tk.textSec : "#fff",
+                  letterSpacing: "0.14em",
+                  opacity: spinning.some(Boolean) || spunToday ? 0.6 : 1,
+                }}
               >
-                {spinning.some(Boolean) ? "SPINNING..." : spunToday ? "SPUN TODAY" : "SPIN"}
-              </motion.button>
+                {spinning.some(Boolean) ? "Spinning..." : spunToday ? "Come back tomorrow" : "SPIN"}
+              </button>
             </div>
           </motion.div>
         </motion.div>

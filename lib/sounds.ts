@@ -357,13 +357,14 @@ const ARP_PATTERNS: number[][] = [
   [0, 3, 6, 8, 11, 14],                 // triplet feel
 ];
 
-let ambientRunning   = false;
+let ambientRunning    = false;
 let ambientMasterGain: GainNode | null = null;
 let ambientScheduler: ReturnType<typeof setInterval> | null = null;
-let nextStepTime     = 0;
-let currentStep      = 0;
-let currentPattern   = 0;
-let arpNoteIdx       = 0;
+let nextStepTime      = 0;
+let currentStep       = 0;
+let currentPattern    = 0;
+let arpNoteIdx        = 0;
+let visibilityHandler: (() => void) | null = null;
 
 export function startAmbient() {
   if (ambientRunning || typeof window === "undefined") return;
@@ -427,6 +428,19 @@ export function startAmbient() {
 
   if (ctx.state === "running") doStart();
   else ctx.resume().then(doStart).catch(() => {});
+
+  // Pause audio when app is backgrounded (Android keeps playing otherwise)
+  if (visibilityHandler) document.removeEventListener("visibilitychange", visibilityHandler);
+  visibilityHandler = () => {
+    const c = getCtx();
+    if (!c) return;
+    if (document.hidden) {
+      c.suspend().catch(() => {});
+    } else if (ambientRunning) {
+      c.resume().catch(() => {});
+    }
+  };
+  document.addEventListener("visibilitychange", visibilityHandler);
 }
 
 function scheduleStep(ctx: AudioContext, dest: AudioNode, t: number, step: number) {
@@ -471,6 +485,10 @@ export function stopAmbient() {
   if (ambientMasterGain) {
     const ctx = getCtx();
     if (ctx) ambientMasterGain.gain.setTargetAtTime(0, ctx.currentTime, 0.6);
+  }
+  if (visibilityHandler) {
+    document.removeEventListener("visibilitychange", visibilityHandler);
+    visibilityHandler = null;
   }
 }
 
