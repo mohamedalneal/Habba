@@ -1,36 +1,51 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Habba
 
-## Getting Started
+**You are the sum of your habits.**
 
-First, run the development server:
+Habba is an open-source, gamified habit tracker built with Next.js and TypeScript. Instead of a bare checklist, it treats your habits as a system you actually want to come back to: life categories, progress you can see, and rewards you choose yourself.
+
+## Features
+
+- **Life categories as living orbs.** Habits are grouped into categories (like Wellbeing and Purpose), each shown as an animated progress ring.
+- **Your own rewards.** Define prizes that matter to you and give each one a rarity. Tag rewards to a category so unlocks pick ones that match.
+- **Daily slot machine.** Spin once a day for a chance to win one of your rewards.
+- **Journal.** Reflect alongside your habit tracking.
+- **Progress charts.** See your week at a glance.
+- **Ambient soundtrack.** A generative music engine built on the Web Audio API, tuned for mobile and paused automatically when the app is in the background.
+- **Themes and language support** built in.
+
+## Tech stack
+
+- [Next.js](https://nextjs.org) (App Router), React and TypeScript
+- Tailwind CSS and Radix UI
+- Zustand for state
+- Framer Motion for animation
+- Recharts for charts
+- Lucide icons
+- Web Audio API for sound
+
+## Getting started
 
 ```bash
+git clone https://github.com/mohamedalneal/Habba.git
+cd Habba
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Project structure
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `app/` – pages (home, habits, rewards and more)
+- `components/` – shared UI components
+- `lib/` – themes, categories, sounds and reward logic
+- `store/` – app state
 
-## Learn More
+## Contributing
 
-To learn more about Next.js, take a look at the following resources:
+Ideas, bug reports and pull requests are welcome. Open an issue to discuss what you'd like to change.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Author
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Built by [Mohamed Alniel](https://alniel.com) in the UAE.
